@@ -1,5 +1,7 @@
 # PULSTAR 1972 core: OpenMC model, neural surrogate and real-time simulator
 
+Vincent Land
+
 A pin-by-pin [OpenMC](https://openmc.org) model of NC State University's PULSTAR research reactor in its original
 1972 Standard Core, validated against published measurements. 2,542 full-core Monte Carlo runs train a neural-network
 surrogate that a browser simulator uses for reactivity and the pin-power map, coupled to point kinetics and a
