@@ -1,0 +1,9 @@
+runs/
+plotrun/*.xml
+plotrun/plots/*.ppm
+__pycache__/
+*.h5
+sim/power_data.npz
+campaigns
+sim/power_data.npz
+sim/index-v1.html

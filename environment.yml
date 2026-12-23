@@ -1,0 +1,13 @@
+name: pulstar
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - openmc=0.16
+  - numpy
+  - scipy
+  - matplotlib
+  - h5py
+  - pip
+  - pip:
+      - torch          # surrogate training only
+      - scikit-learn   # baselines and PCA, training only

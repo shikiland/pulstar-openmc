@@ -1,0 +1,126 @@
+{
+ "runs": {
+  "train": 2208,
+  "test": 256,
+  "probe": 78
+ },
+ "openmc_noise_pcm_rms_on_test": 38.43528629109608,
+ "rho_range_pcm": [
+  -12991.353790217263,
+  2002.7757564482617
+ ],
+ "test": {
+  "neural_net_ensemble": {
+   "rmse_pcm": 46.808796659683146,
+   "max_abs_pcm": 146.39016827739488,
+   "mean_pcm": -1.5201346165022933,
+   "n": 256
+  },
+  "cubic_polynomial": {
+   "rmse_pcm": 125.18248120283,
+   "max_abs_pcm": 444.5925956136525,
+   "mean_pcm": 4.40101112934959,
+   "n": 256
+  },
+  "gaussian_process": {
+   "rmse_pcm": 46.58247673071052,
+   "max_abs_pcm": 157.00789858477674,
+   "mean_pcm": -2.1046347060037043,
+   "n": 256
+  }
+ },
+ "probe": {
+  "neural_net_ensemble": {
+   "rmse_pcm": 22.29960269524581,
+   "max_abs_pcm": 61.583438319288916,
+   "mean_pcm": -6.473576084315075,
+   "n": 78
+  },
+  "cubic_polynomial": {
+   "rmse_pcm": 79.22835482670934,
+   "max_abs_pcm": 203.39992839785464,
+   "mean_pcm": -62.57542049364778,
+   "n": 78
+  },
+  "gaussian_process": {
+   "rmse_pcm": 22.31972245167685,
+   "max_abs_pcm": 47.76330818566885,
+   "mean_pcm": 1.7335528617621156,
+   "n": 78
+  }
+ },
+ "ensemble_spread_pcm_median_on_test": 12.254386714397475,
+ "epochs_per_net": [
+  11739,
+  19653,
+  15128,
+  6793,
+  12306,
+  17475,
+  16169,
+  13796,
+  13207,
+  12098
+ ],
+ "seconds_to_fit_all": 258.0,
+ "device": "NVIDIA GeForce RTX 5090 Laptop GPU",
+ "seconds_per_answer_one_net_gpu_incl_copy": 0.0002599660001578741,
+ "probe_slopes": {
+  "fuel_K": {
+   "openmc_pcm_per_unit": -2.6956079176868757,
+   "brain_pcm_per_unit": -2.634237071095112
+  },
+  "regulating": {
+   "openmc_pcm_per_unit": 54.966480688897136,
+   "brain_pcm_per_unit": 54.56736350161829
+  },
+  "safety1": {
+   "openmc_pcm_per_unit": 92.68913998400534,
+   "brain_pcm_per_unit": 92.23704634441758
+  },
+  "safety2": {
+   "openmc_pcm_per_unit": 58.54050226044326,
+   "brain_pcm_per_unit": 57.89405039689843
+  },
+  "shim": {
+   "openmc_pcm_per_unit": 35.73896114012006,
+   "brain_pcm_per_unit": 36.02231353319546
+  },
+  "water_K": {
+   "openmc_pcm_per_unit": -3.26506775945999,
+   "brain_pcm_per_unit": -3.706275082741023
+  }
+ },
+ "learning_curve": [
+  {
+   "n": 128,
+   "neural_net": 308.2543996741127,
+   "gaussian_process": 103.91869286747152,
+   "cubic_polynomial": 191.74186600535236
+  },
+  {
+   "n": 256,
+   "neural_net": 84.14694468086336,
+   "gaussian_process": 76.51281474413119,
+   "cubic_polynomial": 142.78120849327175
+  },
+  {
+   "n": 512,
+   "neural_net": 54.83327961622513,
+   "gaussian_process": 54.45381029822631,
+   "cubic_polynomial": 128.70022387201442
+  },
+  {
+   "n": 1024,
+   "neural_net": 48.200082456954874,
+   "gaussian_process": 49.98838272709923,
+   "cubic_polynomial": 126.44512206407705
+  },
+  {
+   "n": 2048,
+   "neural_net": 47.137267504815114,
+   "gaussian_process": 46.39990353034442,
+   "cubic_polynomial": 125.58235850931537
+  }
+ ]
+}

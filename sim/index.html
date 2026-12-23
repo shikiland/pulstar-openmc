@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PULSTAR 1972 core simulator</title>
+<!-- Design 2 (12-22). The page draws and takes input; engine.js is the physics; data.js holds the trained networks and
+     geometry (build.py). Opens from a plain file. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0f1012); --ink: light-dark(#111418, #e8eaee); --mute: light-dark(#6b7280, #9097a3);
+  --rule: light-dark(#e3e6ea, #262a30); --plane: light-dark(#f3f5f7, #171a1e); --blue: light-dark(#2457d6, #5b8cff);
+  --red: light-dark(#c8324b, #e2566d); --fuel: light-dark(#7a8aa6, #8f9db6); }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; overflow-x: clip; }
+.num { font-variant-numeric: tabular-nums; }
+header { display: flex; align-items: baseline; gap: 16px; padding: 22px 28px 0; max-width: 1320px; margin: auto; }
+header h1 { font-size: 30px; line-height: 1.05; font-weight: 600; margin: 0; letter-spacing: -.3px; }
+header span { color: var(--mute); }
+header a { margin-left: auto; color: var(--mute); text-decoration: none; border-bottom: 1px solid var(--rule); }
+main { max-width: 1320px; margin: auto; padding: 18px 28px 40px; }
+.top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+@media (max-width: 960px) { .top { grid-template-columns: minmax(0, 1fr); } header, main { padding-left: 16px; padding-right: 16px; } }
+canvas { display: block; width: 100%; touch-action: none; }
+#core { aspect-ratio: 1 / 1.03; background: var(--plane); }
+.scale { display: flex; align-items: center; gap: 10px; color: var(--mute); font-size: 13px; margin-top: 8px; }
+.scale i { flex: 1; height: 6px; }
+.cap { color: var(--mute); font-size: 13px; line-height: 1.45; margin: 8px 0 0; max-width: 640px; }
+.cap b { color: var(--ink); font-weight: 600; }
+.power { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 10px; }
+.power .v { font-size: 52px; line-height: 1; letter-spacing: -1px; }
+.power .s { text-align: right; }
+.state { font-weight: 500; }
+.state.up { color: var(--blue); } .state.trip { color: var(--red); }
+dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; margin: 14px 0 6px; }
+dt { color: var(--mute); font-size: 13px; }
+dd { margin: 0; font-size: 21px; }
+dd small { font-size: 13px; color: var(--mute); margin-left: 3px; }
+.note { color: var(--red); font-size: 13px; min-height: 20px; }
+#rods { height: 290px; margin-top: 6px; cursor: ns-resize; }
+.rodvals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); text-align: center; font-size: 13px; color: var(--mute); margin-top: 4px; }
+.rodvals b { display: block; color: var(--ink); font-weight: 500; font-size: 14px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 16px; }
+.seg { display: flex; border: 1px solid var(--rule); }
+.seg button + button { border-left: 1px solid var(--rule); }
+button { font: inherit; font-size: 14px; color: var(--ink); background: none; border: 0; padding: 9px 13px; min-height: 40px; cursor: pointer; }
+button:hover { background: var(--plane); }
+button.on { background: var(--ink); color: var(--bg); }
+button:focus-visible, canvas:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+#scram { background: var(--red); color: #fff; font-weight: 600; letter-spacing: .4px; padding: 10px 22px; }
+#scram:hover { filter: brightness(1.08); }
+#reset { border: 1px solid var(--rule); }
+#reset:disabled { opacity: .35; cursor: default; }
+.lbl { color: var(--mute); font-size: 13px; }
+input[type=range] { accent-color: var(--blue); width: 140px; }
+.charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 34px; border-top: 1px solid var(--rule); padding-top: 16px; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.charts h3 { font-size: 13px; font-weight: 500; color: var(--mute); margin: 0 0 6px; }
+.charts h3 em { font-style: normal; }
+.charts canvas { height: 160px; }
+#about { margin-top: 38px; border-top: 1px solid var(--rule); padding-top: 16px; display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 10px 28px; }
+@media (max-width: 760px) { #about { grid-template-columns: minmax(0, 1fr); } }
+#about h2 { font-size: 15px; margin: 0; font-weight: 600; }
+#about ul { margin: 0; padding-left: 18px; max-width: 880px; }
+#about li { margin-bottom: 4px; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 4px 8px; font-size: 12px; display: none; }
+</style>
+</head>
+<body>
+<header><h1>PULSTAR</h1><span>1972 Standard Core</span><a href="#about">About</a></header>
+<main>
+  <div class="top">
+    <div>
+      <canvas id="core" aria-label="Core map: power of each fuel pin"></canvas>
+      <div class="scale"><span>P / P̄</span><span class="num">0</span><i id="cbar"></i><span class="num">2.5</span></div>
+      <p class="cap"><b>Fig. 1.</b> Plan view of the core: power of each of the 625 fuel pins relative to the core
+        average. Rectangles in the two channels are the blade absorbers, shaded by fraction inserted.</p>
+    </div>
+    <div>
+      <div class="power">
+        <div><div class="lbl">Power</div><div class="v num" id="pw">–</div></div>
+        <div class="s"><div class="lbl">Period</div><div class="num" style="font-size:24px" id="per">–</div><div class="state" id="st">–</div></div>
+      </div>
+      <dl>
+        <div><dt>Reactivity</dt><dd class="num" id="rho">–</dd></div>
+        <div><dt>ρ / β<sub>eff</sub></dt><dd class="num" id="dol">–</dd></div>
+        <div><dt>Uncertainty</dt><dd class="num" id="spr">–</dd></div>
+        <div><dt>Fuel</dt><dd class="num" id="tf">–</dd></div>
+        <div><dt>Coolant</dt><dd class="num" id="tw">–</dd></div>
+        <div><dt>Peak pin</dt><dd class="num" id="hot">–</dd></div>
+      </dl>
+      <div class="note" id="warn"></div>
+      <canvas id="rods" tabindex="0" aria-label="Control blades: drag a column to set its height"></canvas>
+      <div class="rodvals" id="rodvals"></div>
+      <p class="cap"><b>Fig. 2.</b> Control blade positions and axial power distribution. Black: absorber within the fuel
+        height (drag a column to move it; Bank moves all four). Blue tick: drive target. Right: power per unit height
+        relative to the core average, 12 axial slices.</p>
+      <div class="bar">
+        <button id="scram">SCRAM</button><button id="reset" disabled>Reset</button>
+        <span class="lbl" style="margin-left:auto">Preset</span>
+        <div class="seg"><button data-preset="shutdown">Shutdown</button><button data-preset="100">100 W</button><button data-preset="1e6">1 MW</button></div>
+      </div>
+      <div class="bar">
+        <span class="lbl">Speed</span>
+        <div class="seg"><button data-speed="0">Pause</button><button data-speed="1" class="on">1×</button><button data-speed="5">5×</button><button data-speed="20">20×</button></div>
+        <span class="lbl" style="margin-left:auto">Pool</span><input type="range" id="pool" min="21" max="35" step="0.5" value="21"><span class="num" id="poolv"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div><h3>Fig. 3. Power (W), log scale</h3><canvas id="c1"></canvas></div>
+    <div><h3>Fig. 4. Reactivity (pcm)</h3><canvas id="c2"></canvas></div>
+    <div><h3>Fig. 5. Temperature (°C): <em style="color:var(--fuel)">fuel</em>, <em style="color:var(--blue)">coolant</em></h3><canvas id="c3"></canvas></div>
+  </div>
+
+  <section id="about">
+    <h2>About</h2>
+    <ul>
+      <li>NC State PULSTAR, 1972 Standard Core: 25 bundles of 25 UO₂ pins (4.026 % U-235), four Ag-In-Cd blades.</li>
+      <li>Reactivity: ensemble of 10 neural networks trained on <span class="nruns"></span> OpenMC 0.16 runs (ENDF/B-VIII.0), inputs
+        blade heights and fuel and coolant temperature. Test error <span id="acc"></span> pcm; OpenMC statistical noise <span id="noise"></span> pcm.</li>
+      <li>Pin power: PCA + neural network, <span id="pacc"></span> % RMS error.</li>
+      <li>OpenMC model vs. measured: Doppler −2.87 vs −2.88 pcm/°C; moderator −3.8 vs −4.12 pcm/°C (40 °C); β<sub>eff</sub> 0.0078
+        vs 0.0073; Λ 28.5 vs 26.8 µs; peaking 2.54 vs 2.80.</li>
+      <li>Point kinetics, six delayed groups (Keepin, U-235). Two-node thermal model fit to the 1 MW state (fuel 145 °C, coolant 40.6 °C).</li>
+      <li>Assumed: drive speed 0.5 cm/s, scram 0.6 s, source 4 W/s, trips at 115 % power and 5 s period. Not modelled: xenon,
+        burnup, Be reflectors, changes after 1972.</li>
+    </ul>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const G = SIM.geo, F = SIM.facts, E = Engine, R = new E.Reactor(SIM), NAMES = E.NAMES;
+const SHORT = { safety1: "Safety 1", regulating: "Regulating", safety2: "Safety 2", shim: "Shim" };
+let speed = 1, shape = R.shapeNow(), hist = [], lastHist = -1, sel = 4;
+const $ = (id) => document.getElementById(id);
+// theme colours, resolved (custom properties hold light-dark(...), which a canvas cannot read); refreshed each frame
+const probe = document.body.appendChild(document.createElement("i")); probe.style.display = "none";
+let PAL = {};
+function readPal() { for (const v of ["--ink", "--mute", "--rule", "--plane", "--blue", "--fuel"]) { probe.style.color = `var(${v})`; PAL[v] = getComputedStyle(probe).color; } }
+const css = (v) => PAL[v];
+const dark = () => document.documentElement.dataset.theme === "dark" ||
+  (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+
+// pin colour: light to reactor blue to deep ink
+function cmap(v) {
+  const s = dark() ? [[0, [28, 32, 40]], [0.8, [40, 70, 150]], [1.3, [91, 140, 255]], [2.5, [225, 235, 255]]]
+                   : [[0, [233, 238, 246]], [0.8, [150, 180, 238]], [1.3, [36, 87, 214]], [2.5, [10, 22, 66]]];
+  if (v <= 0) return s[0][1];
+  for (let i = 1; i < s.length; i++) if (v <= s[i][0]) {
+    const f = (v - s[i - 1][0]) / (s[i][0] - s[i - 1][0]);
+    return s[i - 1][1].map((c, k) => Math.round(c + f * (s[i][1][k] - c)));
+  }
+  return s[s.length - 1][1];
+}
+function paintScale() {
+  $("cbar").style.background = "linear-gradient(90deg," + [0, .4, .8, 1.3, 1.9, 2.5].map((v) => `rgb(${cmap(v)}) ${v / 2.5 * 100}%`).join(",") + ")";
+}
+readPal(); paintScale(); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintScale);
+
+function fit(c) {
+  const r = c.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+  const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return [x, r.width, r.height];
+}
+
+// core from above
+let cm = null;
+function drawCore() {
+  const c = $("core"), [x, W, H] = fit(c), m = 3.6, ink = css("--ink"), mute = css("--mute");
+  const s = Math.min(W / (G.core[0] + 2 * m), H / (G.core[1] + 2 * m)), ox = W / 2, oy = H / 2;
+  const X = (v) => ox + v * s, Y = (v) => oy - v * s;
+  cm = { s, ox, oy };
+  x.clearRect(0, 0, W, H);
+  x.strokeStyle = mute; x.globalAlpha = 0.45; x.lineWidth = 1;
+  for (const [bx, by] of Object.values(G.bundles)) x.strokeRect(X(bx - G.box[0] / 2), Y(by + G.box[1] / 2), G.box[0] * s, G.box[1] * s);
+  x.globalAlpha = 1;
+  const r = Math.max(1.2, G.pellet_r * s * 1.08);
+  G.pins.forEach((p, i) => { x.fillStyle = `rgb(${cmap(shape.pins[i])})`; x.beginPath(); x.arc(X(p.x), Y(p.y), r, 0, 6.2832); x.fill(); });
+  for (const n of NAMES) {
+    const b = G.blades[n], ins = 1 - R.blades[n] / G.travel;
+    x.strokeStyle = mute; x.strokeRect(X(b.x - b.guide_t / 2), Y(b.y + b.guide_w / 2), b.guide_t * s, b.guide_w * s);
+    x.fillStyle = ink; x.globalAlpha = 0.12 + 0.88 * ins;
+    x.fillRect(X(b.x - b.t / 2) - 1, Y(b.y + b.w / 2), b.t * s + 2, b.w * s); x.globalAlpha = 1;
+  }
+  x.fillStyle = mute; x.font = "12px 'IBM Plex Sans', sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  for (let k = 1; k <= 5; k++) x.fillText(k, X(G.bundles["A" + k][0]), Y(G.core[1] / 2 + 2));
+  for (const rw of "ABCDE") x.fillText(rw, X(-G.core[0] / 2 - 2), Y(G.bundles[rw + "1"][1]));
+}
+
+// blades, drawn as their channels seen from the side; drag a column to move it (the fifth moves all four)
+const COLS = [...NAMES, "bank"];
+// layout of the blade figure: height axis | five blade columns | axial power panel
+function rodGeom(W, H) {
+  const L = 46, top = 8, bot = H - 34, pw = Math.max(96, W * 0.22), gap = 22, cols = W - L - pw - gap;
+  return { L, top, bot, h: bot - top, cw: cols / 5, px: W - pw, pw };
+}
+function drawRods() {
+  const c = $("rods"), [x, W, H] = fit(c), g = rodGeom(W, H), ink = css("--ink"), mute = css("--mute"), blue = css("--blue"),
+        plane = css("--plane"), rule = css("--rule");
+  const Yh = (v) => g.bot - v / G.travel * g.h;
+  x.clearRect(0, 0, W, H);
+  x.font = "11px 'IBM Plex Sans', sans-serif"; x.textBaseline = "middle";
+  // height axis (shared by the blades and the power profile)
+  x.textAlign = "right";
+  for (const v of [0, 10, 20, 30, 40, 50, 61]) {
+    x.fillStyle = rule; x.fillRect(g.L, Math.round(Yh(v)), g.px + g.pw - g.L, 1);
+    x.fillStyle = mute; x.fillText(v, g.L - 6, Yh(v));
+  }
+  x.save(); x.translate(11, (g.top + g.bot) / 2); x.rotate(-Math.PI / 2); x.textAlign = "center";
+  x.fillText("Height above fuel bottom (cm)", 0, 0); x.restore();
+  // blades: absorber (dark) from the top down to its bottom edge; blue tick = drive target
+  COLS.forEach((n, i) => {
+    const cx = g.L + g.cw * i + g.cw / 2, w = Math.min(24, g.cw * 0.36);
+    const pos = n === "bank" ? NAMES.reduce((s, k) => s + R.blades[k], 0) / 4 : R.blades[n];
+    const tgt = n === "bank" ? NAMES.reduce((s, k) => s + R.target[k], 0) / 4 : R.target[n];
+    x.fillStyle = plane; x.fillRect(cx - w / 2, g.top, w, g.h);
+    x.strokeStyle = mute; x.globalAlpha = 0.6; x.strokeRect(cx - w / 2, g.top, w, g.h); x.globalAlpha = 1;
+    x.fillStyle = n === "bank" ? mute : ink; x.fillRect(cx - w / 2, g.top, w, Yh(pos) - g.top);
+    x.fillStyle = blue; x.fillRect(cx - w / 2 - 6, Yh(tgt) - 1, w + 12, 2);
+    if (i === sel && document.activeElement === c) { x.strokeStyle = blue; x.lineWidth = 2; x.strokeRect(cx - w / 2 - 3, g.top - 3, w + 6, g.h + 6); x.lineWidth = 1; }
+  });
+  x.strokeStyle = rule; x.beginPath(); x.moveTo(g.L + g.cw * 4, g.top); x.lineTo(g.L + g.cw * 4, g.bot); x.stroke();
+  // axial power distribution P(z)/P-bar, 12 slices, drawn at slice centres
+  const X = (v) => g.px + Math.min(v, 2.2) / 2.2 * g.pw, a = shape.axial;
+  x.strokeStyle = mute; x.beginPath(); x.moveTo(g.px, g.top); x.lineTo(g.px, g.bot); x.lineTo(g.px + g.pw, g.bot); x.stroke();
+  x.fillStyle = mute; x.textAlign = "center";
+  for (const v of [0, 1, 2]) { x.fillRect(X(v), g.bot, 1, 4); x.fillText(v, X(v), g.bot + 12); }
+  x.strokeStyle = rule; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X(1), g.top); x.lineTo(X(1), g.bot); x.stroke(); x.setLineDash([]);
+  x.fillText("P(z) / P̄", g.px + g.pw / 2, g.bot + 27);
+  x.beginPath(); x.moveTo(X(0), Yh(0));
+  a.forEach((v, i) => x.lineTo(X(v), Yh((i + 0.5) / a.length * G.travel)));
+  x.lineTo(X(0), Yh(G.travel)); x.closePath(); x.fillStyle = blue; x.globalAlpha = 0.14; x.fill(); x.globalAlpha = 1;
+  x.strokeStyle = blue; x.lineWidth = 1.6; x.beginPath();
+  a.forEach((v, i) => { const yy = Yh((i + 0.5) / a.length * G.travel); i ? x.lineTo(X(v), yy) : x.moveTo(X(v), yy); });
+  x.stroke(); x.lineWidth = 1;
+  // keep the value row under the columns
+  const rv = $("rodvals"); rv.style.marginLeft = g.L + "px"; rv.style.marginRight = (g.pw + 22) + "px";
+}
+const rodvals = $("rodvals");
+rodvals.innerHTML = COLS.map((n) => `<div><b class="num" id="rv-${n}"></b>${n === "bank" ? "Bank" : SHORT[n]}</div>`).join("");
+function setCol(i, v) {
+  if (R.tripped) return;
+  v = Math.max(0, Math.min(G.travel, v));
+  if (COLS[i] === "bank") NAMES.forEach((n) => R.target[n] = v); else R.target[COLS[i]] = v;
+}
+{
+  const c = $("rods"); let drag = false;
+  const at = (e) => { const r = c.getBoundingClientRect(), g = rodGeom(r.width, r.height);
+    return [Math.max(0, Math.min(4, Math.floor((e.clientX - r.left - g.L) / g.cw))), (g.bot - (e.clientY - r.top)) / g.h * G.travel]; };
+  c.addEventListener("pointerdown", (e) => { drag = true; c.setPointerCapture(e.pointerId); const [i, v] = at(e); sel = i; setCol(i, v); });
+  c.addEventListener("pointermove", (e) => { if (drag) setCol(sel, at(e)[1]); });
+  c.addEventListener("pointerup", () => drag = false);
+  c.addEventListener("keydown", (e) => {
+    const cur = COLS[sel] === "bank" ? NAMES.reduce((s, k) => s + R.target[k], 0) / 4 : R.target[COLS[sel]];
+    if (e.key === "ArrowLeft") sel = (sel + 4) % 5; else if (e.key === "ArrowRight") sel = (sel + 1) % 5;
+    else if (e.key === "ArrowUp") setCol(sel, cur + (e.shiftKey ? 5 : 0.5)); else if (e.key === "ArrowDown") setCol(sel, cur - (e.shiftKey ? 5 : 0.5));
+    else return;
+    e.preventDefault();
+  });
+}
+
+// charts
+function chart(id, keys, yf, lo, hi, ticks, tf) {
+  const [x, W, H] = fit($(id)), mute = css("--mute"), rule = css("--rule");
+  x.clearRect(0, 0, W, H);
+  const L = 44, T = 4, B = H - 32, span = 120, t0 = R.t - span;
+  const Yv = (v) => B - (Math.min(hi, Math.max(lo, yf(v))) - lo) / (hi - lo) * (B - T);
+  x.font = "11px 'IBM Plex Sans', sans-serif"; x.textBaseline = "middle"; x.textAlign = "right";
+  for (const t of ticks) { x.fillStyle = rule; x.fillRect(L, Math.round(Yv(t)), W - L, 1); x.fillStyle = mute; x.fillText(tf(t), L - 6, Yv(t)); }
+  x.textAlign = "center";
+  for (const t of [-120, -90, -60, -30, 0]) { const xx = L + (t + span) / span * (W - L - 4); x.fillRect(xx, B, 1, 4); x.fillText(t, xx, B + 12); }
+  x.fillText("Time (s)", L + (W - L) / 2, B + 26);
+  x.strokeStyle = mute; x.beginPath(); x.moveTo(L, T); x.lineTo(L, B); x.lineTo(W, B); x.stroke();
+  for (const [k, col] of keys) {
+    x.strokeStyle = css(col); x.lineWidth = 1.6; x.beginPath(); let f = true;
+    for (const p of hist) { if (p.t < t0) continue; const xx = L + (p.t - t0) / span * (W - L - 4), yy = Yv(p[k]); f ? x.moveTo(xx, yy) : x.lineTo(xx, yy); f = false; }
+    x.stroke();
+  }
+}
+
+const fmtW = (w) => w >= 1e6 ? (w / 1e6).toFixed(3) + " MW" : w >= 1e3 ? (w / 1e3).toFixed(w >= 1e5 ? 0 : 1) + " kW"
+  : w >= 1 ? w.toFixed(w >= 100 ? 0 : 1) + " W" : (w * 1e3).toFixed(w >= 0.01 ? 0 : 2) + " mW";
+const tick = (w) => w >= 1e6 ? "1M" : w >= 1e3 ? "1k" : w >= 1 ? "1" : "1m";
+const sg = (v, d) => { const t = v.toFixed(d); return /^-0\.?0*$/.test(t) ? t.slice(1) : (v > 0 && +t !== 0 ? "+" : "") + t; };
+
+// controls
+$("scram").onclick = () => R.scram("manual");
+$("reset").onclick = () => R.clearTrip();
+document.querySelectorAll("[data-speed]").forEach((b) => b.onclick = () => setSpeed(+b.dataset.speed));
+function setSpeed(v) { speed = v; document.querySelectorAll("[data-speed]").forEach((b) => b.classList.toggle("on", +b.dataset.speed === v)); }
+document.querySelectorAll("[data-preset]").forEach((b) => b.onclick = () => {
+  hist = [];
+  if (b.dataset.preset === "shutdown") { const T = R.Tpool; R.reset(); R.Tpool = R.Tf = R.Tw = T; } else R.setSteady(+b.dataset.preset);
+});
+$("pool").addEventListener("input", (e) => R.Tpool = +e.target.value + 273.15);
+addEventListener("keydown", (e) => {
+  if (e.key === "s" || e.key === "S") R.scram("manual");
+  else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); setSpeed(speed ? 0 : 1); }
+});
+{
+  const c = $("core"), tip = $("tip");
+  c.addEventListener("pointermove", (e) => {
+    if (!cm) return;
+    const r = c.getBoundingClientRect(), px = (e.clientX - r.left - cm.ox) / cm.s, py = -(e.clientY - r.top - cm.oy) / cm.s;
+    let b = -1, bd = 1e9; G.pins.forEach((p, i) => { const d = (p.x - px) ** 2 + (p.y - py) ** 2; if (d < bd) { bd = d; b = i; } });
+    if (bd > 0.6) { tip.style.display = "none"; return; }
+    tip.textContent = `${G.pins[b].bundle}  ${shape.pins[b].toFixed(2)}×  ${fmtW(R.P * shape.pins[b] / G.pins.length)}`;
+    Object.assign(tip.style, { display: "block", left: e.clientX + 12 + "px", top: e.clientY + 12 + "px" });
+  });
+  c.addEventListener("pointerleave", () => tip.style.display = "none");
+}
+document.querySelectorAll(".nruns").forEach((e) => e.textContent = F.brain_runs.toLocaleString());
+$("acc").textContent = F.brain_test_pcm.toFixed(0);
+$("noise").textContent = F.openmc_noise_pcm.toFixed(0);
+$("pacc").textContent = (F.power_pin_rms * 100).toFixed(1);
+
+const record = () => { hist.push({ t: R.t, P: R.P, rho: R.r.rho + R.bias, Tf: R.Tf - 273.15, Tw: R.Tw - 273.15 }); lastHist = R.t; };
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (speed) R.step(dt * speed);
+  readPal(); shape = R.shapeNow();
+  if (R.t - lastHist >= 0.25 || R.t < lastHist) { record(); while (hist.length && hist[0].t < R.t - 130) hist.shift(); }
+  const rho = R.r.rho + R.bias;
+  $("pw").textContent = fmtW(R.P);
+  $("per").textContent = !isFinite(R.period) || Math.abs(R.period) > 999 ? "∞" : R.period.toFixed(1) + " s";
+  const crit = !isFinite(R.period) || Math.abs(R.period) > 300, st = $("st");
+  st.textContent = R.tripped ? "Scram · " + R.tripWhy : crit ? "Critical" : R.period > 0 ? "Supercritical" : "Subcritical";
+  st.className = "state" + (R.tripped ? " trip" : !crit && R.period > 0 ? " up" : "");
+  $("rho").innerHTML = `${sg(rho, 0)}<small>pcm</small>`;
+  $("dol").innerHTML = `${sg(R.dollars(), 2)}<small>$</small>`;
+  $("spr").innerHTML = `±${R.r.spread.toFixed(0)}<small>pcm</small>`;
+  $("tf").innerHTML = `${(R.Tf - 273.15).toFixed(1)}<small>°C</small>`;
+  $("tw").innerHTML = `${(R.Tw - 273.15).toFixed(1)}<small>°C</small>`;
+  let mx = 0; for (const v of shape.pins) mx = Math.max(mx, v);
+  $("hot").textContent = fmtW(R.P * mx / G.pins.length);
+  $("warn").textContent = R.r.outside ? "Outside training range (fuel 21–427 °C, coolant 21–60 °C)" : "";
+  COLS.forEach((n) => $("rv-" + n).textContent = (n === "bank" ? NAMES.reduce((s, k) => s + R.blades[k], 0) / 4 : R.blades[n]).toFixed(1));
+  $("reset").disabled = !R.tripped;
+  $("poolv").textContent = (R.Tpool - 273.15).toFixed(1) + " °C";
+  drawCore(); drawRods();
+  chart("c1", [["P", "--blue"]], (v) => Math.log10(Math.max(v, 1e-4)), -4, 6.3, [1e-3, 1, 1e3, 1e6], tick);
+  chart("c2", [["rho", "--ink"]], (v) => v, -1500, 1000, [-1000, 0, 500], (v) => v);
+  chart("c3", [["Tf", "--fuel"], ["Tw", "--blue"]], (v) => v, 15, 200, [21, 100, 150], (v) => v);
+  requestAnimationFrame(frame);
+}
+// index.html#full (1 MW), #low (100 W), #low-demo (100 W, Regulating +3 cm at 10 s, 90 s already run)
+if (location.hash.startsWith("#full")) R.setSteady(1e6); else if (location.hash.startsWith("#low")) R.setSteady(100);
+if (location.hash.endsWith("-demo")) { for (let i = 0; i < 360; i++) { if (i === 40) R.target.regulating += 3; R.step(0.25); record(); } }
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
