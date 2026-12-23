@@ -7,7 +7,7 @@ two-node thermal model.
 
 ![Simulator](docs/simulator.png)
 
-**Simulator:** open `sim/index.html` in a browser. No server or build step is needed.
+**Simulator:** [shikiland.github.io/pulstar-openmc/sim](https://shikiland.github.io/pulstar-openmc/sim/), or open `sim/index.html` locally. No server or build step is needed.
 
 ## Results
 
